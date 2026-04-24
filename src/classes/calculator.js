@@ -12,11 +12,6 @@ class Calculator {
     }
     
     updateHistoryContainer() {
-        this.DOMHistory.innerHTML = this.history.map(e => {
-            const newElement = document.createElement("span");
-            newElement.innerText = e;
-            return newElement.outerHTML;
-        }).join("\n");
     }
     
     reset() {

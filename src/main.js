@@ -2,7 +2,9 @@ import './style.css'
 import Calculator from './classes/calculator';
 import { loadDarkMode, toggleDarkMode } from './helpers/dark-mode';
 
-const historyContainer = document.querySelector(".history-container");
+const historyPanelContainer = document.querySelector(".history-panel-container");
+const historyListContainer = document.querySelector(".history-list-container");
+const btnHistoryClose = document.querySelector("#btn-history-close");
 const operation = document.querySelector("#operation");
 const result = document.querySelector("#result");
 const btnHistory = document.querySelector("#btn-history");
@@ -12,18 +14,69 @@ const btnReset = document.querySelector("#btn-reset");
 const btnResult = document.querySelector("#btn-result");
 const buttons = document.querySelectorAll(".btn.btn-input");
 
-const calculator = new Calculator( historyContainer, operation, result );
+const calculator = new Calculator( historyListContainer, operation, result );
 
 loadDarkMode();
 document.querySelector("#darkmode-selector").addEventListener("click", () => {
     toggleDarkMode();
 });
 
-let historyVisible = false;
-btnHistory.addEventListener("click", () => {
-    historyVisible = !historyVisible;
-    historyContainer.style.display = historyVisible ? "flex" : "none";
-});
+function toggleHistoryPanel() {
+    historyPanelContainer.classList.toggle("visible");
+    updateHistoryListDisplay();
+}
+
+btnHistory.addEventListener("click", toggleHistoryPanel);
+btnHistoryClose.addEventListener("click", toggleHistoryPanel);
+
+function updateHistoryListDisplay() {
+    const history = calculator.history;
+    
+    if (history.length === 0) {
+        historyListContainer.innerHTML = '<div class="history-empty">暂无历史记录</div>';
+        return;
+    }
+    
+    let html = "";
+    for (let i = history.length - 1; i >= 0; i--) {
+        const item = history[i];
+        const match = item.match(/^(.+)\s*=\s*(.+)$/);
+        let expression = item;
+        let resultVal = "";
+        
+        if (match) {
+            expression = match[1].trim();
+            resultVal = match[2].trim();
+        }
+        
+        html += `
+            <div class="history-item" data-expression="${expression.replace(/"/g, '&quot;')}" data-index="${i}">
+                <div class="history-item-expression">${expression}</div>
+                <div class="history-item-result">= ${resultVal}</div>
+            </div>
+        `;
+    }
+    
+    historyListContainer.innerHTML = html;
+    
+    historyListContainer.querySelectorAll(".history-item").forEach(item => {
+        item.addEventListener("click", () => {
+            const expression = item.dataset.expression;
+            if (expression) {
+                operation.textContent = expression;
+                calculator.operation = expression;
+                updateBreakdown();
+                toggleHistoryPanel();
+            }
+        });
+    });
+}
+
+const originalCalculate = calculator.calculate.bind(calculator);
+calculator.calculate = function() {
+    originalCalculate();
+    updateHistoryListDisplay();
+};
 
 buttons.forEach( element => {
     element.addEventListener("click", e => {
