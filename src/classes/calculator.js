@@ -1,23 +1,16 @@
-import { calculateOperation } from "../helpers/utilities";
+import { calculateOperation, parseOperationForDisplay } from "../helpers/utilities";
 
 class Calculator {
     history = [];
     _operation = "0";
     _result = "0";
     
-    /**
-     * Set HTML Elements
-     * @param {HTMLElement} historyContainer 
-     * @param {HTMLSpanElement} operationSpan 
-     * @param {HTMLSpanElement} resultSpan 
-    */
-   constructor( historyContainer, operationSpan, resultSpan ) {
-       this.DOMHistory = historyContainer;
-       this.DOMoperation = operationSpan;
-       this.DOMResult = resultSpan;
+    constructor( historyContainer, operationSpan, resultSpan ) {
+        this.DOMHistory = historyContainer;
+        this.DOMoperation = operationSpan;
+        this.DOMResult = resultSpan;
     }
     
-    // Methods
     updateHistoryContainer() {
         this.DOMHistory.innerHTML = this.history.map(e => {
             const newElement = document.createElement("span");
@@ -30,11 +23,23 @@ class Calculator {
         this.operation = "0";
         this.result = "0";
     }
+    
     calculate() {
-        this.operation = this.result;
+        const currentOp = this.operation;
+        const currentResult = this.result;
+        
+        if (currentOp !== "0" && currentOp !== "") {
+            this.history.push(`${currentOp} = ${currentResult}`);
+            this.updateHistoryContainer();
+        }
+        
+        this.operation = currentResult;
     }
 
-    // Getters & Setters
+    getCalculationTree() {
+        return parseOperationForDisplay(this.operation);
+    }
+
     get operation() {
         return this._operation;
     }
