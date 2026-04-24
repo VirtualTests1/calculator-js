@@ -55,23 +55,43 @@ const cleanOperation = (operation) => {
 const tokenize = (operation) => {
     const tokens = [];
     let currentNumber = "";
+    let numberStartIndex = -1;
     
     for (let i = 0; i < operation.length; i++) {
         const char = operation[i];
         
         if (/[\d\.]/.test(char)) {
+            if (currentNumber === "") {
+                numberStartIndex = i;
+            }
             currentNumber += char;
         } else if (MATH_SYMBOLS_ARRAY.includes(char) || char === "(" || char === ")") {
             if (currentNumber) {
-                tokens.push({ type: "number", value: currentNumber });
+                tokens.push({ 
+                    type: "number", 
+                    value: currentNumber,
+                    startIndex: numberStartIndex,
+                    endIndex: i - 1
+                });
                 currentNumber = "";
+                numberStartIndex = -1;
             }
-            tokens.push({ type: "operator", value: char });
+            tokens.push({ 
+                type: "operator", 
+                value: char,
+                startIndex: i,
+                endIndex: i
+            });
         }
     }
     
     if (currentNumber) {
-        tokens.push({ type: "number", value: currentNumber });
+        tokens.push({ 
+            type: "number", 
+            value: currentNumber,
+            startIndex: numberStartIndex,
+            endIndex: operation.length - 1
+        });
     }
     
     return tokens;
@@ -189,6 +209,8 @@ const buildCalculationTree = (tokens) => {
                 value: token.value,
                 precedence: 0,
                 result: parseFloat(token.value),
+                startIndex: token.startIndex,
+                endIndex: token.endIndex,
                 children: []
             };
             nodes.push(node);
@@ -204,10 +226,14 @@ const buildCalculationTree = (tokens) => {
                     id: nodeId++,
                     type: "operation",
                     operator: op.value,
+                    operatorStartIndex: op.startIndex,
+                    operatorEndIndex: op.endIndex,
                     precedence: getPrecedence(op.value),
                     left,
                     right,
                     children: [left, right],
+                    startIndex: left ? left.startIndex : 0,
+                    endIndex: right ? right.endIndex : 0,
                     result: calculateNodeResult(op.value, left, right)
                 };
                 nodes.push(node);
@@ -227,10 +253,14 @@ const buildCalculationTree = (tokens) => {
                     id: nodeId++,
                     type: "operation",
                     operator: op.value,
+                    operatorStartIndex: op.startIndex,
+                    operatorEndIndex: op.endIndex,
                     precedence: getPrecedence(op.value),
                     left,
                     right,
                     children: [left, right],
+                    startIndex: left ? left.startIndex : 0,
+                    endIndex: right ? right.endIndex : 0,
                     result: calculateNodeResult(op.value, left, right)
                 };
                 nodes.push(node);
@@ -249,10 +279,14 @@ const buildCalculationTree = (tokens) => {
             id: nodeId++,
             type: "operation",
             operator: op.value,
+            operatorStartIndex: op.startIndex,
+            operatorEndIndex: op.endIndex,
             precedence: getPrecedence(op.value),
             left,
             right,
             children: [left, right],
+            startIndex: left ? left.startIndex : 0,
+            endIndex: right ? right.endIndex : 0,
             result: calculateNodeResult(op.value, left, right)
         };
         nodes.push(node);

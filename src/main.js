@@ -66,7 +66,6 @@ function updateHistoryListDisplay() {
                 operation.textContent = expression;
                 calculator.operation = expression;
                 updateBreakdown();
-                toggleHistoryPanel();
             }
         });
     });
@@ -247,6 +246,7 @@ document.addEventListener("keydown", (e) => {
 
 const breakdownContainer = document.querySelector(".breakdown-container");
 const expandedNodes = new Set();
+let currentOriginalOperation = "";
 
 function getPriorityColor(precedence, isRoot = false) {
     if (isRoot) return "var(--breakdown-root)";
@@ -262,6 +262,17 @@ function getPriorityBorder(precedence, isRoot = false) {
     return "var(--breakdown-low-border)";
 }
 
+function getNodeExpression(node) {
+    if (node.type === "number") {
+        return node.value;
+    }
+    
+    const leftExpr = node.left ? getNodeExpression(node.left) : "";
+    const rightExpr = node.right ? getNodeExpression(node.right) : "";
+    
+    return `(${leftExpr}${node.operator}${rightExpr})`;
+}
+
 function renderNode(node, depth = 0, isLast = true) {
     if (!node) return "";
     
@@ -272,7 +283,10 @@ function renderNode(node, depth = 0, isLast = true) {
         return `
             <div class="breakdown-node number-node" style="margin-left: ${depth * 20}px; background-color: var(--breakdown-low); border-left: 3px solid var(--breakdown-low-border);">
                 <div class="breakdown-content">
-                    <input type="text" class="breakdown-number-input" value="${node.value}" data-node-id="${node.id}" data-original-value="${node.value}"/>
+                    <input type="text" class="breakdown-number-input" value="${node.value}" 
+                        data-start-index="${node.startIndex}" 
+                        data-end-index="${node.endIndex}"
+                        data-original-value="${node.value}"/>
                 </div>
             </div>
         `;
@@ -296,11 +310,20 @@ function renderNode(node, depth = 0, isLast = true) {
     const rightVal = node.right ? (node.right.type === "number" ? node.right.value : `(${node.right.result})`) : "";
     const expression = `${leftVal} ${node.operator} ${rightVal}`;
     
+    const operatorInput = hasChildren && node.operatorStartIndex !== undefined ? 
+        `<input type="text" class="breakdown-operator-input" value="${node.operator}" 
+            data-start-index="${node.operatorStartIndex}" 
+            data-end-index="${node.operatorEndIndex}"
+            maxlength="1"/>` : 
+        `<span class="breakdown-operator">${node.operator}</span>`;
+    
     return `
         <div class="breakdown-node operation-node" style="margin-left: ${depth * 20}px; background-color: ${bgColor}; border-left: 3px solid ${borderColor};">
             <div class="breakdown-content">
                 ${hasChildren ? `<button class="expand-btn" data-node-id="${node.id}">${isExpanded ? "▼" : "▶"}</button>` : '<span class="expand-placeholder"></span>'}
-                <span class="breakdown-expression">${expression}</span>
+                <span class="breakdown-expression">${leftVal}</span>
+                ${operatorInput}
+                <span class="breakdown-expression">${rightVal}</span>
                 <span class="breakdown-equals">=</span>
                 <span class="breakdown-result">${node.result}</span>
             </div>
@@ -309,18 +332,16 @@ function renderNode(node, depth = 0, isLast = true) {
     `;
 }
 
-function rebuildOperationFromTree(node) {
-    if (node.type === "number") {
-        return node.value;
-    }
-    const left = node.left ? rebuildOperationFromTree(node.left) : "0";
-    const right = node.right ? rebuildOperationFromTree(node.right) : "0";
-    return `(${left}${node.operator}${right})`;
+function replaceAtPosition(originalStr, startIndex, endIndex, newValue) {
+    const before = originalStr.slice(0, startIndex);
+    const after = originalStr.slice(endIndex + 1);
+    return before + newValue + after;
 }
 
 function updateBreakdown() {
     if (!breakdownContainer) return;
     
+    currentOriginalOperation = operation.textContent;
     const tree = calculator.getCalculationTree();
     
     if (!tree) {
@@ -328,31 +349,23 @@ function updateBreakdown() {
         return;
     }
     
-    const steps = [];
-    const visited = new Set();
-    
-    function collectSteps(node) {
-        if (!node || visited.has(node.id)) return;
-        visited.add(node.id);
-        
-        if (node.type === "operation") {
-            if (node.left) collectSteps(node.left);
-            if (node.right) collectSteps(node.right);
-            steps.push(node);
-        }
-    }
-    
-    collectSteps(tree);
+    const finalResult = tree.result;
     
     let html = '<div class="breakdown-steps">';
     html += '<div class="breakdown-title">计算流程拆解</div>';
     
-    if (steps.length === 0) {
-        html += renderNode(tree, 0);
-    } else {
-        steps.sort((a, b) => b.precedence - a.precedence);
-        html += renderNode(tree, 0);
-    }
+    html += `
+        <div class="breakdown-node root-expression" style="background-color: var(--breakdown-root); border-left: 3px solid var(--breakdown-root-border);">
+            <div class="breakdown-content">
+                <span class="expand-placeholder"></span>
+                <span class="breakdown-expression root-expression-text">${currentOriginalOperation}</span>
+                <span class="breakdown-equals">=</span>
+                <span class="breakdown-result">${finalResult}</span>
+            </div>
+        </div>
+    `;
+    
+    html += renderNode(tree, 0);
     
     html += '</div>';
     breakdownContainer.innerHTML = html;
@@ -372,25 +385,57 @@ function updateBreakdown() {
     breakdownContainer.querySelectorAll(".breakdown-number-input").forEach(input => {
         input.addEventListener("change", (e) => {
             const newValue = e.target.value;
+            const startIndex = parseInt(e.target.dataset.startIndex);
+            const endIndex = parseInt(e.target.dataset.endIndex);
+            
             if (/^[\d.]*$/.test(newValue) && newValue !== "") {
                 const currentOperation = operation.textContent;
-                const originalValue = e.target.dataset.originalValue;
-                
-                let replaceCount = 0;
-                const newOperation = currentOperation.replace(new RegExp(`(^|[^\\d.])${originalValue}([^\\d.]|$)`, 'g'), (match, before, after) => {
-                    if (replaceCount === 0) {
-                        replaceCount++;
-                        return before + newValue + after;
-                    }
-                    return match;
-                });
+                const newOperation = replaceAtPosition(currentOperation, startIndex, endIndex, newValue);
                 
                 if (newOperation !== currentOperation) {
                     operation.textContent = newOperation;
                     calculator.operation = newOperation;
                     updateBreakdown();
                 }
+            } else {
+                e.target.value = e.target.dataset.originalValue;
             }
+        });
+        
+        input.addEventListener("focus", (e) => {
+            e.target.select();
+        });
+    });
+    
+    breakdownContainer.querySelectorAll(".breakdown-operator-input").forEach(input => {
+        input.addEventListener("change", (e) => {
+            let newValue = e.target.value;
+            const startIndex = parseInt(e.target.dataset.startIndex);
+            const endIndex = parseInt(e.target.dataset.endIndex);
+            
+            if (newValue === "*") newValue = "x";
+            if (newValue === "/") newValue = "÷";
+            
+            const validOperators = ["+", "-", "x", "÷"];
+            if (validOperators.includes(newValue)) {
+                const currentOperation = operation.textContent;
+                const newOperation = replaceAtPosition(currentOperation, startIndex, endIndex, newValue);
+                
+                if (newOperation !== currentOperation) {
+                    operation.textContent = newOperation;
+                    calculator.operation = newOperation;
+                    updateBreakdown();
+                }
+            } else if (newValue === "") {
+                return;
+            } else {
+                const originalOp = currentOriginalOperation.charAt(startIndex);
+                e.target.value = originalOp || "+";
+            }
+        });
+        
+        input.addEventListener("focus", (e) => {
+            e.target.select();
         });
     });
 }

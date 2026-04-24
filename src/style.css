@@ -184,6 +184,9 @@ main {
 .operation-container {
     display: block;
     padding: 0 34px;
+    flex-shrink: 0;
+    min-height: 60px;
+    max-height: 80px;
 }
 
 .operation-container > span {
@@ -193,15 +196,22 @@ main {
     text-align: end;
     font-size: 22px;
     font-weight: 500;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    scroll-snap-type: x mandatory;
+    padding-top: 10px;
 }
 
 .result-container {
-    margin: 30px 0;
+    margin: 15px 0;
     padding: 0 34px;
     line-height: 1;
     display: flex;
     align-items: center;
     color: var(--text-primary);
+    flex-shrink: 0;
+    min-height: 60px;
 }
 
 .bx-equal {
@@ -534,6 +544,43 @@ main {
 
 .breakdown-number-input:hover {
     border-color: var(--breakdown-text-secondary);
+}
+
+.breakdown-operator-input {
+    background: transparent;
+    border: 1px solid var(--breakdown-border);
+    border-radius: 4px;
+    color: var(--breakdown-text);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 4px 8px;
+    width: 50px;
+    text-align: center;
+    transition: border-color 0.2s ease;
+}
+
+.breakdown-operator-input:focus {
+    outline: none;
+    border-color: var(--breakdown-root-border);
+}
+
+.breakdown-operator-input:hover {
+    border-color: var(--breakdown-text-secondary);
+}
+
+.breakdown-operator {
+    color: var(--breakdown-text);
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.root-expression {
+    margin-bottom: 12px;
+}
+
+.root-expression-text {
+    font-weight: 600;
+    font-size: 16px;
 }
 
 .number-node {
